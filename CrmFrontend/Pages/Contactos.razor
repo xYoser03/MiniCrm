@@ -1,0 +1,176 @@
+@page "/contactos"
+@inject ContactoService ContactoService
+@inject EmpresaService EmpresaService
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-primary">Gestionar Contactos</h2>
+        <button class="btn btn-primary" @onclick="ShowCreateModal">
+            <i class="bi bi-person-plus me-2"></i>Nuevo Contacto
+        </button>
+    </div>
+
+    @if (contactos == null)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Nombre</th>
+                            <th>Empresa</th>
+                            <th>Email</th>
+                            <th>Teléfono</th>
+                            <th>Cargo</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var contacto in contactos)
+                        {
+                            <tr>
+                                <td class="ps-4 align-middle fw-semibold">@contacto.Nombre</td>
+                                <td class="align-middle">@(empresas?.FirstOrDefault(e => e.Id == contacto.EmpresaId)?.Nombre ??
+                            "N/A")</td>
+                                <td class="align-middle">@contacto.Email</td>
+                                <td class="align-middle">@contacto.Telefono</td>
+                                <td class="align-middle text-muted">@contacto.Cargo</td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-info me-2" @onclick="() => EditContacto(contacto)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteContacto(contacto.Id)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(currentContacto.Id == 0 ? "Nuevo Contacto" : "Editar Contacto")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+                <EditForm Model="currentContacto" OnValidSubmit="SaveContacto">
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre</label>
+                            <InputText @bind-Value="currentContacto.Nombre" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Email</label>
+                            <InputText @bind-Value="currentContacto.Email" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Teléfono</label>
+                            <InputText @bind-Value="currentContacto.Telefono" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Cargo</label>
+                            <InputText @bind-Value="currentContacto.Cargo" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Empresa</label>
+                            <select @bind="currentContacto.EmpresaId" class="form-select">
+                                <option value="0">--- Seleccione Empresa ---</option>
+                                @if (empresas != null)
+                                {
+                                    @foreach (var emp in empresas)
+                                    {
+                                        <option value="@emp.Id">@emp.Nombre</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="form-check mb-3">
+                            <InputCheckbox @bind-Value="currentContacto.Activo" class="form-check-input" id="chkActivo" />
+                            <label class="form-check-label" for="chkActivo">Activo</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary px-4" @onclick="CloseModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary px-4">Guardar</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Contacto>? contactos;
+    private List<Empresa>? empresas;
+    private Contacto currentContacto = new();
+    private bool showModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        contactos = await ContactoService.GetContactosAsync();
+        empresas = await EmpresaService.GetEmpresasAsync();
+    }
+
+    private void ShowCreateModal()
+    {
+        currentContacto = new();
+        showModal = true;
+    }
+
+    private void EditContacto(Contacto contacto)
+    {
+        currentContacto = new Contacto
+            {
+                Id = contacto.Id,
+                Nombre = contacto.Nombre,
+                Email = contacto.Email,
+                Telefono = contacto.Telefono,
+                Cargo = contacto.Cargo,
+                EmpresaId = contacto.EmpresaId,
+                Activo = contacto.Activo
+            };
+        showModal = true;
+    }
+
+    private void CloseModal() => showModal = false;
+
+    private async Task SaveContacto()
+    {
+        if (currentContacto.EmpresaId == 0) return; // Simple validation
+
+        if (currentContacto.Id == 0)
+            await ContactoService.CreateContactoAsync(currentContacto);
+        else
+            await ContactoService.UpdateContactoAsync(currentContacto.Id, currentContacto);
+
+        showModal = false;
+        await LoadData();
+    }
+
+    private async Task DeleteContacto(int id)
+    {
+        await ContactoService.DeleteContactoAsync(id);
+        await LoadData();
+    }
+}

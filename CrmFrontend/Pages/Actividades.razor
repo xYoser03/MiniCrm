@@ -1,0 +1,181 @@
+@page "/actividades"
+@inject ActividadService ActividadService
+@inject ContactoService ContactoService
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-primary">Seguimiento de Actividades</h2>
+        <button class="btn btn-primary" @onclick="ShowCreateModal">
+            <i class="bi bi-calendar-check me-2"></i>Nueva Actividad
+        </button>
+    </div>
+
+    @if (actividades == null)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Fecha</th>
+                            <th>Contacto</th>
+                            <th>Tipo</th>
+                            <th>Notas</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var actividad in actividades.OrderByDescending(a => a.Fecha))
+                        {
+                            <tr>
+                                <td class="ps-4 align-middle">@actividad.Fecha.ToShortDateString()</td>
+                                <td class="align-middle fw-semibold">@(contactos?.FirstOrDefault(c => c.Id ==
+                            actividad.ContactoId)?.Nombre ?? "N/A")</td>
+                                <td class="align-middle">
+                                    <span class="badge @(GetBadgeClass(actividad.Tipo))">@actividad.Tipo</span>
+                                </td>
+                                <td class="align-middle text-muted text-truncate" style="max-width: 300px;">@actividad.Notas
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-info me-2" @onclick="() => EditActividad(actividad)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => DeleteActividad(actividad.Id)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(currentActividad.Id == 0 ? "Nueva Actividad" : "Editar Actividad")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+                <EditForm Model="currentActividad" OnValidSubmit="SaveActividad">
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Contacto</label>
+                            <select @bind="currentActividad.ContactoId" class="form-select">
+                                <option value="0">--- Seleccione Contacto ---</option>
+                                @if (contactos != null)
+                                {
+                                    @foreach (var con in contactos)
+                                    {
+                                        <option value="@con.Id">@con.Nombre</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Tipo de Actividad</label>
+                            <select @bind="currentActividad.Tipo" class="form-select">
+                                <option value="">--- Seleccione Tipo ---</option>
+                                <option value="Llamada">Llamada</option>
+                                <option value="Email">Email</option>
+                                <option value="Reunión">Reunión</option>
+                                <option value="Mensaje">Mensaje</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Fecha</label>
+                            <InputDate @bind-Value="currentActividad.Fecha" class="form-control" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Notas</label>
+                            <InputTextArea @bind-Value="currentActividad.Notas" class="form-control" rows="3" />
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary px-4" @onclick="CloseModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary px-4">Guardar</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Actividad>? actividades;
+    private List<Contacto>? contactos;
+    private Actividad currentActividad = new();
+    private bool showModal = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        actividades = await ActividadService.GetActividadesAsync();
+        contactos = await ContactoService.GetContactosAsync();
+    }
+
+    private void ShowCreateModal()
+    {
+        currentActividad = new() { Fecha = DateTime.Now };
+        showModal = true;
+    }
+
+    private void EditActividad(Actividad actividad)
+    {
+        currentActividad = new Actividad
+            {
+                Id = actividad.Id,
+                ContactoId = actividad.ContactoId,
+                Tipo = actividad.Tipo,
+                Notas = actividad.Notas,
+                Fecha = actividad.Fecha
+            };
+        showModal = true;
+    }
+
+    private void CloseModal() => showModal = false;
+
+    private async Task SaveActividad()
+    {
+        if (currentActividad.Id == 0)
+            await ActividadService.CreateActividadAsync(currentActividad);
+        else
+            await ActividadService.UpdateActividadAsync(currentActividad.Id, currentActividad);
+
+        showModal = false;
+        await LoadData();
+    }
+
+    private async Task DeleteActividad(int id)
+    {
+        await ActividadService.DeleteActividadAsync(id);
+        await LoadData();
+    }
+
+    private string GetBadgeClass(string tipo) => tipo switch
+    {
+        "Llamada" => "bg-success",
+        "Email" => "bg-info",
+        "Reunión" => "bg-warning text-dark",
+        "Mensaje" => "bg-primary",
+        _ => "bg-secondary"
+    };
+}

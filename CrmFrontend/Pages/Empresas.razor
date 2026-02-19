@@ -1,0 +1,153 @@
+@page "/empresas"
+@inject EmpresaService EmpresaService
+
+<div class="container-fluid py-4">
+    @* Encabezado de la página *@
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-primary">Gestionar Empresas</h2>
+        <button class="btn btn-primary" @onclick="ShowCreateModal">
+            <i class="bi bi-plus-circle me-2"></i>Nueva Empresa
+        </button>
+    </div>
+
+    @* Indicador de carga si los datos aún no han llegado *@
+    {
+    <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+    </div>
+    }
+    else
+    {
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">Nombre</th>
+                        <th>Industria</th>
+                        <th>Dirección</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var empresa in empresas)
+                    {
+                        <tr>
+                            <td class="ps-4 align-middle fw-semibold">@empresa.Nombre</td>
+                            <td class="align-middle">@empresa.Industria</td>
+                            <td class="align-middle text-muted">@empresa.Direccion</td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-outline-info me-2" @onclick="() => EditEmpresa(empresa)">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteEmpresa(empresa.Id)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    }
+</div>
+
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5)">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">@(currentEmpresa.Id == 0 ? "Nueva Empresa" : "Editar Empresa")</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseModal"></button>
+                </div>
+                <EditForm Model="currentEmpresa" OnValidSubmit="SaveEmpresa">
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nombre</label>
+                            <InputText @bind-Value="currentEmpresa.Nombre" class="form-control"
+                                placeholder="Ej: Tech Corp" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Industria</label>
+                            <InputText @bind-Value="currentEmpresa.Industria" class="form-control"
+                                placeholder="Ej: Tecnología, Retail..." />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Dirección</label>
+                            <InputText @bind-Value="currentEmpresa.Direccion" class="form-control"
+                                placeholder="Ej: Calle 123 #45-67" />
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary px-4" @onclick="CloseModal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary px-4">Guardar</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Empresa>? empresas;
+    private Empresa currentEmpresa = new();
+    private bool showModal = false;
+
+    // Se ejecuta al cargar la página por primera vez
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEmpresas();
+    }
+
+    // Llama al servicio para llenar la lista de empresas
+    private async Task LoadEmpresas()
+    {
+        empresas = await EmpresaService.GetEmpresasAsync();
+    }
+
+    // Limpia el objeto actual y muestra el modal para agregar
+    private void ShowCreateModal()
+    {
+        currentEmpresa = new();
+        showModal = true;
+    }
+
+    // Copia los datos de una empresa al objeto actual para edición
+    private void EditEmpresa(Empresa empresa)
+    {
+        currentEmpresa = new Empresa
+            {
+                Id = empresa.Id,
+                Nombre = empresa.Nombre,
+                Industria = empresa.Industria,
+                Direccion = empresa.Direccion
+            };
+        showModal = true;
+    }
+
+    // Cierra el modal de formulario
+    private void CloseModal() => showModal = false;
+
+    // Guarda los cambios (si el Id es 0 crea, si no actualiza)
+    private async Task SaveEmpresa()
+    {
+        if (currentEmpresa.Id == 0)
+            await EmpresaService.CreateEmpresaAsync(currentEmpresa);
+        else
+            await EmpresaService.UpdateEmpresaAsync(currentEmpresa.Id, currentEmpresa);
+
+        showModal = false;
+        await LoadEmpresas(); // Refrescar la tabla
+    }
+
+    // Elimina una empresa tras pulsar el botón
+    private async Task DeleteEmpresa(int id)
+    {
+        await EmpresaService.DeleteEmpresaAsync(id);
+        await LoadEmpresas(); // Refrescar la tabla
+    }
+}
